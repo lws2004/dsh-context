@@ -94,12 +94,16 @@ export function watchSnapshotRoute(
     label: 'dsh-context: snapshot route',
     handler: (c) => {
       const query = c.get('sessionQuery') as SessionQueryFace
-      const cache = c.get('sessionProjectionCache') as CachedSnapshotFace
-      const projections = c.get('sessionProjections') as SnapshotProjectionsFace
+      const cache = c.get('sessionProjectionCache') as CachedSnapshotFace & { getProjectionsFromCache?: CachedSnapshotFace['cachedSnapshot'] }
+      const projections = c.get('sessionProjections') as SnapshotProjectionsFace & { getProjections?: SnapshotProjectionsFace['snapshot'] }
       const sessions = c.get('sessions') as { get(id: string): unknown }
       const listSessions = query.listSessions.bind(query)
-      const snapshotOf = projections.snapshot.bind(projections)
-      const cachedOf = cache.cachedSnapshot.bind(cache)
+      const snapshotOf = typeof projections.getProjections === 'function'
+        ? projections.getProjections.bind(projections)
+        : projections.snapshot.bind(projections)
+      const cachedOf = typeof cache.getProjectionsFromCache === 'function'
+        ? cache.getProjectionsFromCache.bind(cache)
+        : cache.cachedSnapshot.bind(cache)
       const getSession = sessions.get.bind(sessions)
 
       return async (request: Request): Promise<Response> => {

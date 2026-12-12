@@ -106,16 +106,20 @@ export function watchHeadsChannel(ctx: Context, options: HeadsRouteOptions = {})
     handler: (c) => {
       const observe = observeOf(c)
       const query = c.get('sessionQuery') as SessionQueryFace
-      const cache = c.get('sessionProjectionCache') as CachedSnapshotFace
-      const projections = c.get('sessionProjections') as SnapshotProjectionsFace
+      const cache = c.get('sessionProjectionCache') as CachedSnapshotFace & { getProjectionsFromCache?: CachedSnapshotFace['cachedSnapshot'] }
+      const projections = c.get('sessionProjections') as SnapshotProjectionsFace & { getProjections?: SnapshotProjectionsFace['snapshot'] }
       const sessions = c.get('sessions') as { get(id: string): unknown }
       const persistence = asRecord(c.get('sessionPersistence')) as PersistenceStatFace | null
       const stat = persistence !== null && typeof persistence.stat === 'function'
         ? persistence.stat.bind(persistence)
         : undefined
       const listSessions = query.listSessions.bind(query)
-      const snapshotOf = projections.snapshot.bind(projections)
-      const cachedOf = cache.cachedSnapshot.bind(cache)
+      const snapshotOf = typeof projections.getProjections === 'function'
+        ? projections.getProjections.bind(projections)
+        : projections.snapshot.bind(projections)
+      const cachedOf = typeof cache.getProjectionsFromCache === 'function'
+        ? cache.getProjectionsFromCache.bind(cache)
+        : cache.cachedSnapshot.bind(cache)
       const getSession = sessions.get.bind(sessions)
 
       return async (request: Request): Promise<Response> => {
