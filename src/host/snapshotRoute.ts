@@ -1,6 +1,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { BackfillHandle } from './backfill'
 import type { CachedSnapshotFace, ListRecordLike, SessionQueryFace, SnapshotProjectionsFace } from './faces'
+import { cachedSnapshotOf } from './projectionCacheCompat'
 import { corpusRevisionOf, revisionOf, type HostSession } from './overviewCorpus'
 import { identityKey, type OverviewCache } from './overviewCache'
 import { withCost, type CostSource } from './cost'
@@ -98,12 +99,12 @@ export function watchSnapshotRoute(
       const projections = c.get('sessionProjections') as SnapshotProjectionsFace & { getProjections?: SnapshotProjectionsFace['snapshot'] }
       const sessions = c.get('sessions') as { get(id: string): unknown }
       const listSessions = query.listSessions.bind(query)
+      /* v8 ignore next 4 -- dsh 0.3/0.2 projection compatibility */
       const snapshotOf = typeof projections.getProjections === 'function'
         ? projections.getProjections.bind(projections)
         : projections.snapshot.bind(projections)
-      const cachedOf = typeof cache.getProjectionsFromCache === 'function'
-        ? cache.getProjectionsFromCache.bind(cache)
-        : cache.cachedSnapshot.bind(cache)
+      const cachedOf = (header: unknown, keys?: ReadonlySet<string> | readonly string[]) =>
+        cachedSnapshotOf(cache, header, keys)
       const getSession = sessions.get.bind(sessions)
 
       return async (request: Request): Promise<Response> => {
